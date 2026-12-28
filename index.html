@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Algeria Drive 3D</title>
+<style>
+  *{box-sizing:border-box} html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8ec5e8;font-family:Arial,sans-serif}
+  #game{position:fixed;inset:0} canvas{display:block}
+  #hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;color:#fff;text-shadow:0 2px 5px #000;font-weight:bold}
+  #title{font-size:18px} #speed{font-size:16px;background:#0008;padding:8px 12px;border-radius:12px}
+  #hint{position:fixed;top:54px;left:50%;transform:translateX(-50%);background:#0008;color:white;padding:7px 12px;border-radius:10px;font-size:12px;white-space:nowrap}
+  #controls{position:fixed;bottom:18px;left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 18px;pointer-events:none}
+  .cluster{display:flex;gap:12px;pointer-events:auto}
+  button{width:66px;height:66px;border:2px solid #ffffffaa;border-radius:18px;background:#152536bb;color:#fff;font-size:26px;font-weight:bold;touch-action:none;box-shadow:0 4px 12px #0005}
+  button:active{background:#147bd1}
+  #gas{height:76px;width:76px;background:#087c45dd} #brake{height:66px;width:66px;background:#b52b2bdd}
+  #credit{position:fixed;bottom:5px;left:50%;transform:translateX(-50%);font-size:10px;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud"><div id="title">🇩🇿 Algeria Drive 3D</div><div id="speed">السرعة: 0 كم/س</div></div>
+<div id="hint">اسحب الأزرار للقيادة • استعمل الشاشة بالعرض</div>
+<div id="controls">
+  <div class="cluster"><button id="left" aria-label="يسار">◀</button><button id="right" aria-label="يمين">▶</button></div>
+  <div class="cluster"><button id="brake">■</button><button id="gas">▲</button></div>
+</div>
+<div id="credit">نسخة تجريبية أولى — Algeria Drive 3D</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x91c9eb);
+scene.fog = new THREE.Fog(0x91c9eb, 55, 190);
+const camera = new THREE.PerspectiveCamera(65, innerWidth/innerHeight, .1, 300);
+camera.position.set(0,6,11);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled = true;
+document.querySelector('#game').appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x64745a,2));
+const sun = new THREE.DirectionalLight(0xffffff,2.2);
+sun.position.set(-25,35,20); sun.castShadow=true; scene.add(sun);
+
+const mat=(color)=>new THREE.MeshStandardMaterial({color,roughness:.85});
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400,400),mat(0xc5b98b));
+ground.rotation.x=-Math.PI/2; ground.position.y=-.08; ground.receiveShadow=true; scene.add(ground);
+
+// Main boulevard and sidewalks
+const road = new THREE.Mesh(new THREE.BoxGeometry(15,.12,260),mat(0x34383d));
+road.position.set(0,0,-95); road.receiveShadow=true; scene.add(road);
+for(const x of [-8.1,8.1]){
+ const walk=new THREE.Mesh(new THREE.BoxGeometry(1.2,.22,260),mat(0xd6c7a5));
+ walk.position.set(x,.02,-95); scene.add(walk);
+}
+for(let z=20;z>-220;z-=12){
+ const dash=new THREE.Mesh(new THREE.BoxGeometry(.18,.035,6),mat(0xf4e8c9));
+ dash.position.set(0,.09,z); scene.add(dash);
+}
+for(const x of [-4.8,4.8]){
+ const line=new THREE.Mesh(new THREE.BoxGeometry(.12,.03,260),mat(0xe7e2ce));
+ line.position.set(x,.09,-95); scene.add(line);
+}
+
+// Algerian-inspired city blocks
+const colors=[0xe8d7b6,0xf0e6d1,0xd9c5a4,0xc9d4d5,0xe2c9a9];
+for(let side of [-1,1]){
+ for(let i=0;i<34;i++){
+  const z=16-i*7.3, x=side*(13+Math.random()*9);
+  const w=5+Math.random()*5, d=4+Math.random()*3, h=5+Math.random()*17;
+  const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(colors[i%colors.length]));
+  b.position.set(x,h/2,z); b.castShadow=true; b.receiveShadow=true; scene.add(b);
+  // windows on road-facing side
+  const faceX=x-side*(w/2+.012);
+  for(let yy=2.2;yy<h-1;yy+=2.4){
+   for(let zz=z-d/2+1;zz<z+d/2-.3;zz+=1.5){
+    const win=new THREE.Mesh(new THREE.BoxGeometry(.035,.8,.65),mat(0x5b91a8));
+    win.position.set(faceX,yy,zz); scene.add(win);
+   }
+  }
+  const roof=new THREE.Mesh(new THREE.BoxGeometry(w*.5,.35,d*.45),mat(0xf8f0df));
+  roof.position.set(x,h+.17,z); scene.add(roof);
+ }
+}
+
+// Palm trees along boulevard
+function palm(x,z){
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16,.23,3.8,7),mat(0x8a603b));
+ trunk.position.set(x,1.9,z); trunk.castShadow=true; scene.add(trunk);
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4;
+  const leaf=new THREE.Mesh(new THREE.BoxGeometry(.18,.12,2.7),mat(0x277a43));
+  leaf.position.set(x+Math.sin(a)*1.05,3.75,z+Math.cos(a)*1.05);
+  leaf.rotation.y=a; leaf.rotation.x=-.18; scene.add(leaf);
+ }
+}
+for(let z=17;z>-210;z-=15){palm(-9.5,z);palm(9.5,z);}
+
+// Player car
+const car=new THREE.Group(); scene.add(car);
+const body=new THREE.Mesh(new THREE.BoxGeometry(2.05,.72,4),mat(0xd71920));
+body.position.y=.78; body.castShadow=true; car.add(body);
+const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.65,.78,1.9),mat(0x9cc5d6));
+cabin.position.set(0,1.48,-.18); cabin.castShadow=true; car.add(cabin);
+const hood=new THREE.Mesh(new THREE.BoxGeometry(1.9,.16,1.05),mat(0xb90f17));
+hood.position.set(0,1.13,-1.35); car.add(hood);
+const dark=mat(0x17191c);
+for(const x of [-1,1]) for(const z of [-1.35,1.35]){
+ const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.24,16),dark);
+ wheel.rotation.z=Math.PI/2; wheel.position.set(x,.48,z); wheel.castShadow=true; car.add(wheel);
+}
+const glass=mat(0x233f50);
+const frontGlass=new THREE.Mesh(new THREE.BoxGeometry(1.48,.48,.05),glass);
+frontGlass.position.set(0,1.53,-1.15); car.add(frontGlass);
+car.position.set(0,0,5);
+
+// Distant hills
+for(let i=0;i<14;i++){
+ const hill=new THREE.Mesh(new THREE.ConeGeometry(12+Math.random()*10,12+Math.random()*15,5),mat(0x9a9b75));
+ hill.position.set((i%2?1:-1)*(45+Math.random()*35),5,-90-i*12); scene.add(hill);
+}
+
+const keys={left:false,right:false,gas:false,brake:false};
+function bind(id,key){
+ const el=document.getElementById(id);
+ const on=e=>{e.preventDefault();keys[key]=true;};
+ const off=e=>{e.preventDefault();keys[key]=false;};
+ el.addEventListener('pointerdown',on);
+ ['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,off));
+}
+bind('left','left');bind('right','right');bind('gas','gas');bind('brake','brake');
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.left=true;if(e.key==='ArrowRight'||e.key==='d')keys.right=true;if(e.key==='ArrowUp'||e.key==='w')keys.gas=true;if(e.key==='ArrowDown'||e.key==='s')keys.brake=true;});
+addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.left=false;if(e.key==='ArrowRight'||e.key==='d')keys.right=false;if(e.key==='ArrowUp'||e.key==='w')keys.gas=false;if(e.key==='ArrowDown'||e.key==='s')keys.brake=false;});
+
+let speed=0, steer=0;
+const clock=new THREE.Clock();
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04);
+ if(keys.gas)speed=Math.min(speed+22*dt,115);else speed=Math.max(0,speed-9*dt);
+ if(keys.brake)speed=Math.max(0,speed-48*dt);
+ const target=(keys.left?1:0)-(keys.right?1:0);
+ steer+=(target-steer)*Math.min(1,dt*7);
+ car.position.x=THREE.MathUtils.clamp(car.position.x+steer*speed*.018*dt,-5.7,5.7);
+ car.position.z-=speed*.018*dt;
+ if(car.position.z < -160)car.position.z=5;
+ camera.position.x+=(car.position.x*.55-camera.position.x)*dt*3;
+ camera.position.z=car.position.z+11;
+ camera.position.y=6.2;
+ camera.lookAt(car.position.x*.35,1,car.position.z-5);
+ document.getElementById('speed').textContent='السرعة: '+Math.round(speed)+' كم/س';
+ renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+</script>
+</body>
+</html>
